@@ -201,6 +201,44 @@ bool ModList::init(ModListSource* src, CCSize const& size) {
     searchBG->setID("search-id");
     m_searchMenu->addChildAtPosition(searchBG, Anchor::Center);
 
+    // click blocker subclass of CCLayerColor
+    // used to block clicks under the seach menu background
+struct blocker : public CCLayerColor {
+    // blocker Factory
+    static blocker* create(const ccColor4B& color, CCNode* target) {
+        auto ret = new blocker();
+        if (ret && ret->initWithColor(color)) {
+            ret->autorelease();
+
+            auto size = target->getContentSize();
+            ret->setContentSize(size);
+            ret->ignoreAnchorPointForPosition(false);
+            ret->setAnchorPoint(target->getAnchorPoint());
+            ret->setPosition(target->getPosition());
+
+            ret->setTouchEnabled(true);
+            ret->setTouchPriority(-150); //priority set to -150 so filter buttons and search bar can still be clicked
+            ret->setTouchMode(kCCTouchesOneByOne);
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+    //absorb clicks
+    virtual bool ccTouchBegan(CCTouch* touch, CCEvent* event) override {
+        auto const size = this->getContentSize();
+        auto const pos = this->convertToNodeSpace(touch->getLocation());
+        auto const rect = CCRect{0, 0, size.width, size.height};
+
+        if (!rect.containsPoint(pos)) return false; //if click is not within the bounds of the blocker, don't absorb click
+
+        return true;
+    }
+};
+
+    auto blocker = blocker::create({0,0,0,0}, m_searchMenu); // transparent click blocker layer
+    m_searchMenu->addChild(blocker, 1000);
+
     m_searchInput = TextInput::create(size.width - 5, "Search Mods");
     m_searchInput->setID("search-input");
     m_searchInput->setScale(.75f);
